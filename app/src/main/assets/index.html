@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paint mix finder</title>
+<meta name="claude:search" content="A painter's color mixing tool. Upload a photo of a painting or scene, tap any spot, and it works out which of your own paints to blend and in what percentages, using a pigment mixing model. It also builds a layer-by-layer painting plan from dark to light (or light to dark for watercolor) with a recipe for each layer. Deep ultramarine header, white panels, cadmium yellow accents. Branded for Saray Atelier, with a follow button linking to its Instagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1efeb,#12141c);--panel:light-dark(#ffffff,#1c1f2b);--ink:light-dark(#1b1d24,#eceae6);--mute:light-dark(#5e616b,#a3a6b2);--line:light-dark(#dedbd5,#2e3242);--band:light-dark(#1f2d78,#16205a);--acc:#ffc21a;--accink:#1b1d24}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}h2{font-size:clamp(24px,4vw,32px);font-weight:800}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px}
+.sw{display:inline-block;width:28px;height:28px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:none}
+.muted{color:var(--mute);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding:28px 0 26px}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,6vw,50px);font-weight:800}
+header p{margin:8px 0 0;color:#cfd5f5;max-width:60ch}
+.dots{display:flex;gap:6px;margin-bottom:12px}.dots i{width:16px;height:16px;border-radius:50%}
+label.up{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:12px;background:var(--acc);color:var(--accink);font-weight:800;cursor:pointer}
+label.up input{position:absolute;opacity:0;width:1px;height:1px}
+.brand{font-size:clamp(18px,3vw,22px);font-weight:800;color:var(--acc);margin:0 0 6px}
+.hbtns{display:flex;flex-wrap:wrap;gap:10px}
+a.ig{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 20px;border-radius:12px;border:2px solid #fff;color:#fff;font-weight:800;text-decoration:none}
+a.ig:hover{background:rgba(255,255,255,.12)}a.ig:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+a.ig svg{width:22px;height:22px;flex:none}
+footer{background:var(--band);color:#cfd5f5;padding:22px 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+footer b{color:#fff}
+</style>
+<header><div class="wrap">
+  <div>
+    <div class="dots"><i style="background:#ffc21a"></i><i style="background:#d5281f"></i><i style="background:#f4f4f0"></i><i style="background:#0f3a7a"></i><i style="background:#8a3f24"></i></div>
+    <p class="brand">Saray Atelier</p>
+    <h1>Paint mix finder</h1>
+    <p>Tap any spot in your photo to see which of your paints to blend and in what proportions. Then build a layer-by-layer plan for the whole painting.</p>
+  </div>
+  <div class="hbtns">
+    <label class="up">Upload photo<input id="file" type="file" accept="image/*"></label>
+    <a class="ig" href="https://www.instagram.com/saray_atelier_/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>Follow on Instagram</a>
+  </div>
+</div></header>
+
+<style>
+main{padding:20px 0 40px}
+.top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.stage{display:flex;flex-direction:column;gap:10px}
+.canvasbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;justify-content:center}
+#view{display:block;max-width:100%;max-height:68vh;width:auto;height:auto;border-radius:8px;cursor:crosshair;touch-action:manipulation}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff}
+#sampleNote{font-size:13px}
+</style>
+<main><div class="wrap">
+<section class="top">
+  <div class="stage">
+    <div class="canvasbox"><canvas id="view" width="800" height="560" aria-label="Your photo. Tap a spot to analyze its color."></canvas></div>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="What a tap does">
+        <button id="mAnalyze" aria-pressed="true">Tap = find mix</button>
+        <button id="mAdd" aria-pressed="false">Tap = add as paint</button>
+      </div>
+      <select id="radius" aria-label="Sample size">
+        <option value="0">Sample 1 px</option><option value="2" selected>Sample 5×5 px</option><option value="5">Sample 11×11 px</option><option value="10">Sample 21×21 px</option>
+      </select>
+      <select id="maxk" aria-label="Most paints per mix">
+        <option value="2">Up to 2 paints</option><option value="3" selected>Up to 3 paints</option><option value="4">Up to 4 paints</option>
+      </select>
+    </div>
+    <div id="sampleNote" class="muted">Sample image is loaded. Upload your own photo to replace it.</div>
+  </div>
+
+<style>
+#result h3{font-size:22px;font-weight:800}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.chip{border-radius:12px;height:84px;display:flex;align-items:end;padding:8px 10px;font-size:13px;font-weight:600;border:1px solid rgba(0,0,0,.12)}
+.chip span{background:rgba(255,255,255,.88);color:#1b1d24;border-radius:6px;padding:1px 7px}
+.mixbar{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:10px 0}
+.mixbar div{height:100%}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:10px;align-items:center}
+.row b{margin-left:auto;font-size:20px}
+.verdict{display:inline-block;font-size:13px;font-weight:800;border-radius:999px;padding:2px 10px;background:var(--bg)}
+.alts{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.alt{display:flex;gap:10px;align-items:center;font-size:14px;flex-wrap:wrap}
+.alt .mini{width:34px;height:34px;border-radius:8px;flex:none;border:1px solid rgba(0,0,0,.15)}
+.inlay{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px}
+</style>
+  <aside id="result" class="card" aria-live="polite">
+    <h3>Tap a spot on the photo</h3>
+    <p class="muted">You'll get the paints to blend, the percentage of each, and how close the mix gets to the color in the photo.</p>
+  </aside>
+</section>
+
+<style>
+.paints{margin-top:34px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.paints{grid-template-columns:minmax(0,1fr)}}
+.plist{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pitem{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:999px;padding:4px 4px 4px 6px;font-size:14px;font-weight:600}
+.pitem small{color:var(--mute);font-weight:400}
+.pitem button{min-height:32px;min-width:32px;padding:0;border-radius:50%;border:0;background:transparent;font-size:18px;line-height:1}
+.form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+.form .hexrow{display:flex;gap:8px;align-items:center}
+input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:3px;flex:none}
+#hex{width:130px}
+.lib{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.lib select{flex:1 1 200px}
+</style>
+<section class="paints">
+  <div class="card">
+    <h2>My paints</h2>
+    <p class="muted" id="pcount"></p>
+    <div class="plist" id="plist"></div>
+    <div class="bar" style="margin-top:14px">
+      <button id="starter">Load starter set</button>
+      <button id="clear">Clear all</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Add a paint</h2>
+    <p class="muted">Type a name and pick its color or hex code. For the best results, photograph a dab of each tube's paint and use "Tap = add as paint".</p>
+    <form id="addForm" class="form" autocomplete="off">
+      <input id="pname" type="text" placeholder="Name, e.g. Cadmium Red Light" aria-label="Paint name" style="grid-column:1/-1">
+      <div class="hexrow"><input id="pcolor" type="color" value="#d5281f" aria-label="Pick color"><input id="hex" type="text" value="#D5281F" aria-label="Hex code"></div>
+      <button class="pri" type="submit">Add paint</button>
+    </form>
+    <div class="lib">
+      <select id="libsel" aria-label="Common artist paints"></select>
+      <button id="libadd">Add from list</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.plan{margin-top:34px}
+.planhead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.planctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.planctl label{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600}
+input[type=range]{accent-color:var(--band);width:140px}
+#progress{font-size:14px;font-weight:600;margin-top:10px;min-height:22px}
+.steps{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,220px);gap:14px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+@media(max-width:640px){.step{grid-template-columns:36px minmax(0,1fr)}.step canvas{grid-column:1/-1}}
+.num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;background:var(--band);color:#fff}
+.step h3{font-size:19px;font-weight:800}
+.step canvas{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}
+.step .tip{font-size:14px;color:var(--mute);margin:4px 0 8px}
+.step .mixbar{height:22px;margin:8px 0}
+.step .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.step .legend span{display:inline-flex;gap:6px;align-items:center}
+.step .legend .sw{width:16px;height:16px}
+.step .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.ground{background:var(--bg);border-radius:16px;padding:14px;font-size:15px}
+</style>
+<section class="plan">
+  <div class="planhead">
+    <div><h2>Layer-by-layer plan</h2><p class="muted" style="margin:6px 0 0">Groups the photo into color areas, orders them the way your medium is painted, and gives a mix for each layer.</p></div>
+  </div>
+  <div class="planctl">
+    <select id="medium" aria-label="Medium">
+      <option value="oil">Oil (dark → light, fat over lean)</option>
+      <option value="acrylic">Acrylic (dark → light)</option>
+      <option value="water">Watercolor (light → dark)</option>
+    </select>
+    <label>Layers <input id="nk" type="range" min="4" max="14" value="8"> <span id="nkv">8</span></label>
+    <button class="pri" id="build">Build plan</button>
+  </div>
+  <div id="progress" aria-live="polite"></div>
+  <div class="steps" id="steps"></div>
+</section>
+<p class="muted" style="margin-top:28px">Mix predictions use a pigment-mixing model (Kubelka–Munk) built from the colors you enter for each paint. Real paints differ in tinting strength, so mix a small amount first, compare, and adjust. Strong pigments such as phthalo blue usually need less than the tool suggests.</p>
+</div></main>
+
+<footer><div class="wrap">
+  <span><b>Saray Atelier</b> · Paint mix finder</span>
+  <a class="ig" href="https://www.instagram.com/saray_atelier_/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>Follow @saray_atelier_</a>
+</div></footer>
+
+<canvas id="work" hidden></canvas>
+
+<script>
+{
+// ---- Color engine: spectral upsampling (Burns LHTSS) + Kubelka-Munk mixing ----
+const WL = []; for (let w = 380; w <= 730; w += 10) WL.push(w);
+const N = WL.length;
+const D65 = [49.98,54.65,82.75,91.49,93.43,86.68,104.86,117.01,117.81,114.86,115.92,108.81,109.35,107.80,104.79,107.69,104.41,104.05,100.00,96.33,95.79,88.69,90.01,89.60,87.70,83.29,83.70,80.03,80.21,82.28,78.28,69.72,71.61,74.35,61.60,69.89];
+const g = (l, m, s1, s2) => { const t = (l - m) / (l < m ? s1 : s2); return Math.exp(-0.5 * t * t); };
+const cmf = l => [
+  1.056*g(l,599.8,37.9,31.0)+0.362*g(l,442.0,16.0,26.7)-0.065*g(l,501.1,20.4,26.2),
+  0.821*g(l,568.8,46.9,40.5)+0.286*g(l,530.9,16.3,31.1),
+  1.217*g(l,437.0,11.8,36.0)+0.681*g(l,459.0,26.0,13.8)];
+const M = [[3.2406,-1.5372,-0.4986],[-0.9689,1.8758,0.0415],[0.0557,-0.2040,1.0570]];
+// T: 3 x N, reflectance -> linear sRGB
+const T = [[],[],[]];
+for (let i = 0; i < N; i++) { const c = cmf(WL[i]); for (let r = 0; r < 3; r++) T[r][i] = (M[r][0]*c[0]+M[r][1]*c[1]+M[r][2]*c[2]) * D65[i]; }
+for (let r = 0; r < 3; r++) { const s = T[r].reduce((a, b) => a + b, 0); for (let i = 0; i < N; i++) T[r][i] /= s; }
+
+const toLin = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const toSrgb = c => { c = Math.min(1, Math.max(0, c)); return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; };
+
+function solve(A, b) { // Gaussian elimination with partial pivoting
+  const n = b.length;
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+    const d = A[i][i] || 1e-12;
+    for (let k = i + 1; k < n; k++) { const f = A[k][i] / d; if (!f) continue; for (let j = i; j < n; j++) A[k][j] -= f * A[i][j]; b[k] -= f * b[i]; }
+  }
+  const x = new Array(n);
+  for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / (A[i][i] || 1e-12); }
+  return x;
+}
+
+function upsample(rgb255) { // sRGB 0-255 -> reflectance spectrum (N)
+  const rgb = rgb255.map(v => Math.min(0.995, Math.max(0.002, toLin(v / 255))));
+  const z = new Array(N).fill(0), lam = [0, 0, 0];
+  for (let it = 0; it < 200; it++) {
+    const th = z.map(Math.tanh), sech2 = th.map(t => 1 - t * t);
+    const d0 = th.map(t => (t + 1) / 2), d1 = sech2.map(s => s / 2), d2 = sech2.map((s, i) => -s * th[i]);
+    const Tl = new Array(N); for (let i = 0; i < N; i++) Tl[i] = T[0][i]*lam[0] + T[1][i]*lam[1] + T[2][i]*lam[2];
+    const F = new Array(N + 3), J = [];
+    for (let i = 0; i < N; i++) {
+      const Dz = (i === 0 || i === N - 1 ? 2 : 4) * z[i] - 2 * ((i > 0 ? z[i - 1] : 0) + (i < N - 1 ? z[i + 1] : 0));
+      F[i] = Dz + d1[i] * Tl[i];
+      const row = new Array(N + 3).fill(0);
+      row[i] = (i === 0 || i === N - 1 ? 2 : 4) + d2[i] * Tl[i];
+      if (i > 0) row[i - 1] = -2; if (i < N - 1) row[i + 1] = -2;
+      for (let r = 0; r < 3; r++) row[N + r] = d1[i] * T[r][i];
+      J.push(row);
+    }
+    for (let r = 0; r < 3; r++) {
+      let s = 0; const row = new Array(N + 3).fill(0);
+      for (let i = 0; i < N; i++) { s += T[r][i] * d0[i]; row[i] = T[r][i] * d1[i]; }
+      F[N + r] = s - rgb[r]; J.push(row);
+    }
+    if (F.every(f => Math.abs(f) < 1e-8)) break;
+    const dl = solve(J, F.map(f => -f));
+    for (let i = 0; i < N; i++) z[i] += dl[i];
+    for (let r = 0; r < 3; r++) lam[r] += dl[N + r];
+  }
+  return z.map(v => (Math.tanh(v) + 1) / 2);
+}
+
+const ksOf = R => R.map(r => { r = Math.max(r, 1e-4); return (1 - r) * (1 - r) / (2 * r); });
+function specToRgb(R) { const o = [0, 0, 0]; for (let i = 0; i < N; i++) { o[0] += T[0][i]*R[i]; o[1] += T[1][i]*R[i]; o[2] += T[2][i]*R[i]; } return o.map(c => Math.round(toSrgb(c) * 255)); }
+function mixKS(kss, w) { // returns linear rgb (fast path)
+  const o = [0, 0, 0];
+  for (let i = 0; i < N; i++) {
+    let k = 0; for (let j = 0; j < kss.length; j++) k += w[j] * kss[j][i];
+    const r = 1 + k - Math.sqrt(k * k + 2 * k);
+    o[0] += T[0][i]*r; o[1] += T[1][i]*r; o[2] += T[2][i]*r;
+  }
+  return o;
+}
+// Lab from linear rgb
+function linToLab(l) {
+  const [r, g2, b] = l.map(v => Math.min(1, Math.max(0, v)));
+  let X = (0.4124*r + 0.3576*g2 + 0.1805*b) / 0.95047, Y = 0.2126*r + 0.7152*g2 + 0.0722*b, Z = (0.0193*r + 0.1192*g2 + 0.9505*b) / 1.08883;
+  const f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  X = f(X); Y = f(Y); Z = f(Z);
+  return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+}
+const rgbToLab = c => linToLab(c.map(v => toLin(v / 255)));
+function dE(a, b) { // CIEDE2000
+  const [L1, a1, b1] = a, [L2, a2, b2] = b, rad = Math.PI / 180;
+  const C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2), Cb = (C1 + C2) / 2;
+  const G = 0.5 * (1 - Math.sqrt(Cb ** 7 / (Cb ** 7 + 25 ** 7)));
+  const a1p = a1 * (1 + G), a2p = a2 * (1 + G);
+  const C1p = Math.hypot(a1p, b1), C2p = Math.hypot(a2p, b2);
+  const h = (x, y) => { if (!x && !y) return 0; const t = Math.atan2(y, x) / rad; return t < 0 ? t + 360 : t; };
+  const h1 = h(a1p, b1), h2 = h(a2p, b2);
+  const dL = L2 - L1, dC = C2p - C1p;
+  let dh = 0; if (C1p * C2p) { dh = h2 - h1; if (dh > 180) dh -= 360; else if (dh < -180) dh += 360; }
+  const dH = 2 * Math.sqrt(C1p * C2p) * Math.sin(dh * rad / 2);
+  const Lb = (L1 + L2) / 2, Cbp = (C1p + C2p) / 2;
+  let hb = h1 + h2; if (C1p * C2p) { hb = Math.abs(h1 - h2) > 180 ? (h1 + h2 + (h1 + h2 < 360 ? 360 : -360)) / 2 : (h1 + h2) / 2; }
+  const Tt = 1 - 0.17*Math.cos((hb-30)*rad) + 0.24*Math.cos(2*hb*rad) + 0.32*Math.cos((3*hb+6)*rad) - 0.20*Math.cos((4*hb-63)*rad);
+  const SL = 1 + 0.015 * (Lb - 50) ** 2 / Math.sqrt(20 + (Lb - 50) ** 2), SC = 1 + 0.045 * Cbp, SH = 1 + 0.015 * Cbp * Tt;
+  const RT = -2 * Math.sqrt(Cbp ** 7 / (Cbp ** 7 + 25 ** 7)) * Math.sin(60 * Math.exp(-(((hb - 275) / 25) ** 2)) * rad);
+  return Math.sqrt((dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH));
+}
+
+// simplex grid of k weights with step s (all weights >= s)
+const gridCache = {};
+function simplex(k, steps) {
+  const key = k + ':' + steps; if (gridCache[key]) return gridCache[key];
+  const out = [];
+  const rec = (pre, left, slots) => {
+    if (slots === 1) { if (left >= 1) out.push([...pre, left]); return; }
+    for (let v = 1; v <= left - (slots - 1); v++) rec([...pre, v], left - v, slots - 1);
+  };
+  rec([], steps, k);
+  return (gridCache[key] = out.map(w => w.map(v => v / steps)));
+}
+function combos(n, k) { const out = []; const rec = (s, c) => { if (c.length === k) { out.push(c.slice()); return; } for (let i = s; i < n; i++) { c.push(i); rec(i + 1, c); c.pop(); } }; rec(0, []); return out; }
+
+// paints: [{name,hex,rgb,ks}], target rgb255; returns ranked recipes
+function findRecipes(paints, target, maxK = 3, must = -1) {
+  const tLab = rgbToLab(target);
+  const evalW = (idx, w) => dE(tLab, linToLab(mixKS(idx.map(i => paints[i].ks), w)));
+  const res = [];
+  const stepsFor = { 1: 1, 2: 50, 3: 20, 4: 10 };
+  for (let k = 1; k <= Math.min(maxK, paints.length); k++) {
+    let cs = combos(paints.length, k);
+    if (must >= 0) cs = cs.filter(c => c.includes(must));
+    if (cs.length > 2500) { // greedy: extend best (k-1) combos
+      const prev = res.filter(r => r.idx.length === k - 1).sort((a, b) => a.d - b.d).slice(0, 12);
+      const set = new Set();
+      cs = [];
+      for (const p of prev) for (let i = 0; i < paints.length; i++) if (!p.idx.includes(i)) { const c = [...p.idx, i].sort((a, b) => a - b); const key = c.join(); if (!set.has(key)) { set.add(key); cs.push(c); } }
+    }
+    const grid = simplex(k, stepsFor[k]);
+    const found = [];
+    for (const c of cs) {
+      let best = null;
+      for (const w of grid) { const d = evalW(c, w); if (!best || d < best.d) best = { idx: c, w, d }; }
+      found.push(best);
+    }
+    found.sort((a, b) => a.d - b.d);
+    for (const f of found.slice(0, 8)) res.push(refine(f, evalW));
+  }
+  // score: prefer fewer paints unless clearly better
+  for (const r of res) r.score = r.d + 0.6 * (r.idx.length - 1);
+  res.sort((a, b) => a.score - b.score);
+  return res;
+}
+function refine(r, evalW) {
+  let w = r.w.slice(), d = r.d, step = 0.02;
+  if (w.length === 1) return r;
+  while (step >= 0.0025) {
+    let improved = false;
+    for (let i = 0; i < w.length; i++) for (let j = 0; j < w.length; j++) {
+      if (i === j || w[j] - step < 0.005) continue;
+      const t = w.slice(); t[i] += step; t[j] -= step;
+      const nd = evalW(r.idx, t); if (nd < d - 1e-6) { w = t; d = nd; improved = true; }
+    }
+    if (!improved) step /= 2;
+  }
+  return { idx: r.idx, w, d };
+}
+function mixRgb(paints, idx, w) { const l = mixKS(idx.map(i => paints[i].ks), w); return l.map(c => Math.round(toSrgb(c) * 255)); }
+
+
+
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hexToRgb = h => { h = h.trim().replace('#',''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); if (!/^[0-9a-f]{6}$/i.test(h)) return null; return [0,2,4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const rgbToHex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+const lum = c => rgbToLab(c)[0];
+const textOn = c => lum(c) > 60 ? '#1b1d24' : '#ffffff';
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+const LIBRARY = [
+  ['Titanium White','#F4F4F0'],['Zinc White','#EEEFEA'],['Ivory Black','#1E1E1E'],['Mars Black','#151515'],['Payne\'s Grey','#3A4450'],
+  ['Lemon Yellow','#FFE600'],['Cadmium Yellow Light','#FFD300'],['Cadmium Yellow Medium','#FFB400'],['Yellow Ochre','#C89B3C'],['Raw Sienna','#B5712E'],
+  ['Cadmium Orange','#F37021'],['Cadmium Red Light','#E2352B'],['Cadmium Red Medium','#C8102E'],['Alizarin Crimson','#8E1B2E'],['Quinacridone Magenta','#A12E68'],
+  ['Dioxazine Purple','#3C2A5C'],['Ultramarine Blue','#243B8E'],['Cobalt Blue','#1F4FA8'],['Cerulean Blue','#2A7AB8'],['Phthalo Blue','#0F3A7A'],
+  ['Phthalo Green','#0B5E4A'],['Viridian','#2E6E5A'],['Sap Green','#4F6B2A'],['Burnt Sienna','#8A3F24'],['Burnt Umber','#4A3224'],['Raw Umber','#6B5A3E']
+];
+const STARTER = ['Titanium White','Ivory Black','Cadmium Yellow Light','Yellow Ochre','Cadmium Red Light','Alizarin Crimson','Ultramarine Blue','Phthalo Blue','Burnt Sienna','Burnt Umber'];
+
+// ---------- paints ----------
+const ksCache = {};
+const mkPaint = (name, hex) => { const rgb = hexToRgb(hex); hex = rgbToHex(rgb); if (!ksCache[hex]) ksCache[hex] = ksOf(upsample(rgb)); return { name, hex, rgb, ks: ksCache[hex] }; };
+let paints = [];
+try { const s = JSON.parse(localStorage.getItem('pmf.paints.v1') || 'null'); if (Array.isArray(s)) paints = s.filter(p => p && hexToRgb(p.hex || '')).map(p => mkPaint(String(p.name || 'Paint'), p.hex)); } catch (e) {}
+if (!paints.length) paints = STARTER.map(n => mkPaint(n, LIBRARY.find(l => l[0] === n)[1]));
+const save = () => { try { localStorage.setItem('pmf.paints.v1', JSON.stringify(paints.map(p => ({ name: p.name, hex: p.hex })))); } catch (e) {} };
+
+function renderPaints() {
+  $('pcount').textContent = paints.length ? `${paints.length} paint${paints.length > 1 ? 's' : ''} on your palette. The tool only mixes from these.` : 'No paints yet. Add the colors you own below.';
+  $('plist').innerHTML = paints.map((p, i) => `<span class="pitem"><i class="sw" style="background:${p.hex}"></i>${esc(p.name)} <small>${p.hex}</small><button data-i="${i}" aria-label="Remove ${esc(p.name)}">×</button></span>`).join('');
+  $('libsel').innerHTML = LIBRARY.map(([n, h]) => `<option value="${h}"${paints.some(p => p.hex === h) ? ' disabled' : ''}>${esc(n)}${paints.some(p => p.hex === h) ? ' (added)' : ''}</option>`).join('');
+}
+$('plist').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; paints.splice(+b.dataset.i, 1); save(); renderPaints(); invalidate(); });
+function addPaint(name, hex) {
+  if (!hexToRgb(hex)) { $('hex').setCustomValidity('Use a hex code like #D5281F'); $('hex').reportValidity(); return; }
+  paints.push(mkPaint(name || 'Paint ' + (paints.length + 1), hex)); save(); renderPaints(); invalidate();
+}
+$('addForm').addEventListener('submit', e => { e.preventDefault(); addPaint($('pname').value.trim(), $('hex').value); $('pname').value = ''; });
+$('pcolor').addEventListener('input', () => { $('hex').value = $('pcolor').value.toUpperCase(); $('hex').setCustomValidity(''); });
+$('hex').addEventListener('input', () => { $('hex').setCustomValidity(''); const c = hexToRgb($('hex').value); if (c) $('pcolor').value = rgbToHex(c).toLowerCase(); });
+$('libadd').addEventListener('click', () => { const o = $('libsel').selectedOptions[0]; if (o && !o.disabled) addPaint(o.textContent, o.value); });
+$('starter').addEventListener('click', () => { STARTER.forEach(n => { const h = LIBRARY.find(l => l[0] === n)[1]; if (!paints.some(p => p.hex === h)) paints.push(mkPaint(n, h)); }); save(); renderPaints(); invalidate(); });
+let clearArm = 0;
+$('clear').addEventListener('click', () => {
+  if (Date.now() - clearArm < 3000) { paints = []; save(); renderPaints(); invalidate(); $('clear').textContent = 'Clear all'; clearArm = 0; return; }
+  clearArm = Date.now(); $('clear').textContent = 'Tap again to clear'; setTimeout(() => { $('clear').textContent = 'Clear all'; }, 3000);
+});
+
+// ---------- image ----------
+const view = $('view'), vctx = view.getContext('2d');
+const work = $('work'), wctx = work.getContext('2d', { willReadFrequently: true });
+let imgData = null, marker = null, highlight = -1;
+function setImage(src) {
+  const MAX = 1400; let w = src.width, h = src.height; const s = Math.min(1, MAX / Math.max(w, h)); w = Math.round(w * s); h = Math.round(h * s);
+  work.width = view.width = w; work.height = view.height = h;
+  wctx.drawImage(src, 0, 0, w, h); imgData = wctx.getImageData(0, 0, w, h);
+  marker = null; highlight = -1; plan = null; $('steps').innerHTML = ''; $('progress').textContent = ''; draw();
+}
+function draw() {
+  vctx.drawImage(work, 0, 0);
+  if (plan && highlight >= 0) {
+    const { lw, lh, labels } = plan, m = new ImageData(lw, lh);
+    for (let i = 0; i < labels.length; i++) if (labels[i] !== highlight) m.data[i * 4 + 3] = 170;
+    const c = document.createElement('canvas'); c.width = lw; c.height = lh; c.getContext('2d').putImageData(m, 0, 0);
+    vctx.imageSmoothingEnabled = false; vctx.drawImage(c, 0, 0, view.width, view.height); vctx.imageSmoothingEnabled = true;
+  }
+  if (marker) {
+    const r = Math.max(8, view.width / 70);
+    vctx.lineWidth = Math.max(2, r / 4); vctx.strokeStyle = '#000'; vctx.beginPath(); vctx.arc(marker.x, marker.y, r, 0, 7); vctx.stroke();
+    vctx.lineWidth = Math.max(1, r / 8); vctx.strokeStyle = '#fff'; vctx.beginPath(); vctx.arc(marker.x, marker.y, r, 0, 7); vctx.stroke();
+  }
+}
+function sampleImage() { // a small painted landscape so the tool opens mid-use
+  const c = document.createElement('canvas'); c.width = 900; c.height = 620; const x = c.getContext('2d');
+  let g = x.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, '#2f4f8f'); g.addColorStop(.55, '#d88a5a'); g.addColorStop(1, '#f3c77a'); x.fillStyle = g; x.fillRect(0, 0, 900, 400);
+  x.fillStyle = '#fbe6a2'; x.beginPath(); x.arc(610, 300, 54, 0, 7); x.fill();
+  x.fillStyle = '#6b4a6e'; x.beginPath(); x.moveTo(0, 330); x.bezierCurveTo(180, 230, 330, 260, 470, 320); x.bezierCurveTo(600, 360, 760, 250, 900, 300); x.lineTo(900, 420); x.lineTo(0, 420); x.fill();
+  x.fillStyle = '#3e5b3a'; x.beginPath(); x.moveTo(0, 390); x.bezierCurveTo(240, 330, 520, 420, 900, 370); x.lineTo(900, 460); x.lineTo(0, 460); x.fill();
+  g = x.createLinearGradient(0, 440, 0, 620); g.addColorStop(0, '#c27b58'); g.addColorStop(1, '#2b3f6b'); x.fillStyle = g; x.fillRect(0, 440, 900, 180);
+  x.fillStyle = 'rgba(251,230,162,.55)'; for (let i = 0; i < 9; i++) x.fillRect(560 + Math.sin(i) * 30, 455 + i * 16, 100 - i * 8, 4);
+  x.fillStyle = '#24301f'; x.beginPath(); x.moveTo(0, 620); x.lineTo(0, 470); x.bezierCurveTo(90, 450, 150, 520, 230, 620); x.fill();
+  x.fillStyle = '#1d2a1a'; x.fillRect(120, 300, 10, 160); x.beginPath(); x.arc(125, 290, 46, 0, 7); x.fill();
+  return c;
+}
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { setImage(im); URL.revokeObjectURL(url); $('sampleNote').textContent = 'Tap a spot to analyze it. Use a larger sample size for textured or noisy areas.'; $('result').innerHTML = '<h3>Tap a spot on the photo</h3><p class="muted">Your photo is loaded.</p>'; };
+  im.onerror = () => { $('sampleNote').textContent = 'That file could not be opened as an image. Try a JPG or PNG.'; };
+  im.src = url;
+});
+
+let mode = 'analyze';
+const setMode = m => { mode = m; $('mAnalyze').setAttribute('aria-pressed', m === 'analyze'); $('mAdd').setAttribute('aria-pressed', m === 'add'); };
+$('mAnalyze').addEventListener('click', () => setMode('analyze'));
+$('mAdd').addEventListener('click', () => setMode('add'));
+
+function sampleAt(x, y) {
+  const r = +$('radius').value, w = imgData.width, h = imgData.height, d = imgData.data; let s = [0, 0, 0], n = 0;
+  for (let j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) { const k = (j * w + i) * 4; s[0] += d[k]; s[1] += d[k + 1]; s[2] += d[k + 2]; n++; }
+  return s.map(v => Math.round(v / n));
+}
+view.addEventListener('click', e => {
+  if (!imgData) return;
+  const rc = view.getBoundingClientRect();
+  const x = Math.round((e.clientX - rc.left) / rc.width * view.width), y = Math.round((e.clientY - rc.top) / rc.height * view.height);
+  const c = sampleAt(x, y);
+  if (mode === 'add') {
+    $('hex').value = rgbToHex(c); $('pcolor').value = rgbToHex(c).toLowerCase(); $('pname').value = '';
+    $('pname').placeholder = 'Name this paint, then tap Add paint';
+    $('addForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('pname').focus({ preventScroll: true });
+    return;
+  }
+  marker = { x, y }; draw(); analyze(c, x, y);
+});
+
+// ---------- recipes ----------
+function roundPct(w) { // largest remainder to 100
+  const raw = w.map(v => v * 100), fl = raw.map(Math.floor); let left = 100 - fl.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - fl[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } });
+  return fl.map(v => Math.max(1, v));
+}
+function ratio(p) { const m = Math.min(...p); return p.map(v => { const r = v / m; return r >= 10 ? Math.round(r) : Math.round(r * 2) / 2; }).join(' : '); }
+const verdict = d => d <= 1 ? ['Indistinguishable', '#2e7d4f'] : d <= 2.5 ? ['Very close', '#2e7d4f'] : d <= 5 ? ['Close', '#8a6d00'] : d <= 10 ? ['Rough match', '#b35a00'] : ['Out of reach with these paints', '#b3261e'];
+function recipeView(r, pal) {
+  const items = r.idx.map((i, j) => ({ p: pal[i], w: r.w[j] })).sort((a, b) => b.w - a.w);
+  const pct = roundPct(items.map(t => t.w));
+  return { items, pct, mix: mixRgb(pal, r.idx, r.w) };
+}
+function dedupe(rs) { const seen = new Set(), out = []; for (const r of rs) { const k = r.idx.join(); if (!seen.has(k)) { seen.add(k); out.push(r); } } return out; }
+
+let lastTarget = null;
+function analyze(c, x, y) {
+  lastTarget = c;
+  if (!paints.length) { $('result').innerHTML = '<h3>Add some paints first</h3><p class="muted">The tool mixes only from the paints on your palette. Load the starter set or add your own below.</p>'; return; }
+  const rs = dedupe(findRecipes(paints, c, +$('maxk').value));
+  const best = rs[0], v = recipeView(best, paints), [vt, vc] = verdict(best.d);
+  let layerNote = '';
+  if (plan) { const li = plan.labels[Math.min(plan.lh - 1, Math.floor(y / view.height * plan.lh)) * plan.lw + Math.min(plan.lw - 1, Math.floor(x / view.width * plan.lw))]; const n = plan.order.indexOf(li); if (n >= 0) layerNote = `<div class="inlay">This spot is painted in <b>layer ${n + 1}</b> of your plan (${esc(plan.layers[n].title)}).</div>`; }
+  $('result').innerHTML = `
+    <h3>Mix for ${rgbToHex(c)}</h3>
+    <div class="pair">
+      <div class="chip" style="background:${rgbToHex(c)}"><span>In the photo</span></div>
+      <div class="chip" style="background:${rgbToHex(v.mix)}"><span>Your mix</span></div>
+    </div>
+    <span class="verdict" style="color:${vc}">${vt} · ΔE ${best.d.toFixed(1)}</span>
+    <div class="mixbar">${v.items.map((t, j) => `<div style="width:${v.pct[j]}%;background:${t.p.hex}" title="${esc(t.p.name)} ${v.pct[j]}%"></div>`).join('')}</div>
+    <div class="rows">${v.items.map((t, j) => `<div class="row"><i class="sw" style="background:${t.p.hex}"></i><span>${esc(t.p.name)}</span><b>${v.pct[j]}%</b></div>`).join('')}</div>
+    ${v.items.length > 1 ? `<p class="muted" style="margin:10px 0 0">By volume. Ratio ≈ ${ratio(v.pct)}. Start with the largest amount and add the others a little at a time.</p>` : '<p class="muted" style="margin:10px 0 0">Use this paint straight from the tube.</p>'}
+    ${layerNote}
+    ${rs.length > 1 ? `<div class="alts"><div class="muted">Other ways to mix it</div>${rs.slice(1, 3).map(r => { const a = recipeView(r, paints); return `<div class="alt"><i class="mini" style="background:${rgbToHex(a.mix)}"></i><span>${a.items.map((t, j) => `${esc(t.p.name)} <b>${a.pct[j]}%</b>`).join(' + ')}</span><span class="muted">ΔE ${r.d.toFixed(1)}</span></div>`; }).join('')}</div>` : ''}
+    ${best.d > 4 ? `<div class="inlay" id="suggestBox"><button id="suggest">Which paint should I buy to get closer?</button></div>` : ''}`;
+  const sb = $('suggest'); if (sb) sb.addEventListener('click', () => suggest(c, best.d));
+}
+async function suggest(c, cur) {
+  const box = $('suggestBox'); const cands = LIBRARY.filter(([, h]) => !paints.some(p => p.hex === h));
+  const out = [];
+  for (let i = 0; i < cands.length; i++) {
+    box.textContent = `Testing ${cands[i][0]}… (${i + 1}/${cands.length})`; await tick();
+    const pal = [...paints, mkPaint(cands[i][0], cands[i][1])];
+    const r = findRecipes(pal, c, +$('maxk').value, pal.length - 1)[0]; if (r) out.push({ name: cands[i][0], hex: cands[i][1], r, pal });
+  }
+  out.sort((a, b) => a.r.d - b.r.d);
+  const good = out.filter(o => o.r.d < cur - 1).slice(0, 3);
+  box.innerHTML = good.length ? `<div class="muted" style="margin-bottom:8px">Adding one of these gets much closer:</div>` + good.map(o => { const a = recipeView(o.r, o.pal); return `<div class="alt" style="margin-bottom:8px"><i class="mini" style="background:${o.hex}"></i><span><b>${esc(o.name)}</b> → ${a.items.map((t, j) => `${esc(t.p.name)} ${a.pct[j]}%`).join(' + ')}</span><span class="muted">ΔE ${o.r.d.toFixed(1)}</span></div>`; }).join('') : 'No single common paint improves this much. The color may be outside what paint can reach in the photo (very bright or neon).';
+}
+function invalidate() { if (lastTarget && marker) analyze(lastTarget, marker.x, marker.y); }
+$('maxk').addEventListener('change', invalidate);
+
+// ---------- layer plan ----------
+let plan = null;
+$('nk').addEventListener('input', () => { $('nkv').textContent = $('nk').value; });
+function kmeans(px, k) { // px: array of Lab
+  const n = px.length, cen = [px[Math.floor(n / 2)].slice()], dist = new Float64Array(n).fill(Infinity);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  while (cen.length < k) {
+    let sum = 0; const last = cen[cen.length - 1];
+    for (let i = 0; i < n; i++) { const p = px[i], d = (p[0] - last[0]) ** 2 + (p[1] - last[1]) ** 2 + (p[2] - last[2]) ** 2; if (d < dist[i]) dist[i] = d; sum += dist[i]; }
+    let t = rnd() * sum, i = 0; while (i < n - 1 && (t -= dist[i]) > 0) i++; cen.push(px[i].slice());
+  }
+  const lab = new Int32Array(n);
+  for (let it = 0; it < 14; it++) {
+    for (let i = 0; i < n; i++) { let b = 0, bd = Infinity; const p = px[i]; for (let c = 0; c < k; c++) { const q = cen[c], d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (d < bd) { bd = d; b = c; } } lab[i] = b; }
+    const s = cen.map(() => [0, 0, 0, 0]); for (let i = 0; i < n; i++) { const t = s[lab[i]]; t[0] += px[i][0]; t[1] += px[i][1]; t[2] += px[i][2]; t[3]++; }
+    s.forEach((t, c) => { if (t[3]) cen[c] = [t[0] / t[3], t[1] / t[3], t[2] / t[3]]; });
+  }
+  return { lab, cen };
+}
+function modeFilter(lab, w, h, k) {
+  const out = new Int32Array(lab.length), cnt = new Int32Array(k);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    cnt.fill(0); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const xx = x + i, yy = y + j; if (xx >= 0 && yy >= 0 && xx < w && yy < h) cnt[lab[yy * w + xx]]++; }
+    let b = lab[y * w + x]; for (let c = 0; c < k; c++) if (cnt[c] > cnt[b]) b = c; out[y * w + x] = b;
+  }
+  return out;
+}
+const TIPS = {
+  oil: (i, n) => i === 0 ? 'Thin the paint with solvent or a lean medium and block in these shapes loosely.' : i === n - 1 ? 'Thickest, most opaque paint of all. Place highlights last and leave the strokes visible.' : i < n / 2 ? 'Still fairly thin paint. Keep edges soft; you will refine them later.' : 'Add a little more medium than the layer before (fat over lean). Work wet-into-wet into the neighbouring colours.',
+  acrylic: (i, n) => i === 0 ? 'Block in the darkest shapes with thinned paint. Acrylic dries fast, so you can move on almost immediately.' : i === n - 1 ? 'Finish with opaque highlights. A second coat may be needed for full coverage.' : 'Paint over the earlier layers once they are dry. Mix a little extra: acrylic darkens slightly as it dries.',
+  water: (i, n) => i === 0 ? 'Lightest wash. Mask or simply paint around any white paper you want to keep.' : i === n - 1 ? 'Darkest accents and fine details, applied last with a smaller brush.' : 'Let the previous wash dry fully, then glaze this colour over its areas. Add more water to adjust value, not white.'
+};
+function layerTitle(L) { return L < 22 ? 'Darkest darks' : L < 40 ? 'Shadows' : L < 58 ? 'Midtones' : L < 75 ? 'Light midtones' : L < 90 ? 'Lights' : 'Highlights'; }
+$('build').addEventListener('click', buildPlan);
+async function buildPlan() {
+  if (!imgData) return;
+  if (!paints.length) { $('progress').textContent = 'Add some paints first.'; return; }
+  const btn = $('build'); btn.disabled = true;
+  const k = +$('nk').value, med = $('medium').value;
+  const s = Math.min(1, 170 / Math.max(imgData.width, imgData.height)), lw = Math.max(8, Math.round(imgData.width * s)), lh = Math.max(8, Math.round(imgData.height * s));
+  const c = document.createElement('canvas'); c.width = lw; c.height = lh; const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(work, 0, 0, lw, lh);
+  const d = cx.getImageData(0, 0, lw, lh).data, px = [], rgbs = [];
+  for (let i = 0; i < lw * lh; i++) { const rgb = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]; rgbs.push(rgb); px.push(rgbToLab(rgb)); }
+  $('progress').textContent = 'Finding the main color areas…'; await tick();
+  let { lab } = kmeans(px, k); lab = modeFilter(lab, lw, lh, k);
+  const sum = Array.from({ length: k }, () => [0, 0, 0, 0]); lab.forEach((l, i) => { const t = sum[l]; t[0] += rgbs[i][0]; t[1] += rgbs[i][1]; t[2] += rgbs[i][2]; t[3]++; });
+  const clusters = sum.map((t, i) => ({ i, n: t[3], rgb: t[3] ? [t[0] / t[3], t[1] / t[3], t[2] / t[3]].map(Math.round) : [0, 0, 0] })).filter(cl => cl.n > 0);
+  clusters.forEach(cl => cl.L = lum(cl.rgb));
+  clusters.sort((a, b) => med === 'water' ? b.L - a.L : a.L - b.L);
+  const layers = [];
+  for (let j = 0; j < clusters.length; j++) {
+    const cl = clusters[j];
+    $('progress').textContent = `Working out mixes… layer ${j + 1} of ${clusters.length}`; await tick();
+    const paper = med === 'water' && cl.L > 92;
+    const r = paper ? null : dedupe(findRecipes(paints, cl.rgb, +$('maxk').value))[0];
+    layers.push({ cl, r, paper, title: paper ? 'White paper' : layerTitle(cl.L), cover: cl.n / (lw * lh) });
+  }
+  plan = { lw, lh, labels: lab, order: clusters.map(c => c.i), layers, med };
+  renderPlan(); $('progress').textContent = `${layers.length} layers. Tap “Show on photo” to see where each one goes.`; btn.disabled = false;
+}
+function renderPlan() {
+  const { layers, med, lw, lh, labels, order } = plan, n = layers.length;
+  const ground = med === 'water' ? 'Start on clean white watercolor paper. Sketch lightly in pencil.' : 'Optional: tone the canvas with a thin, mid-value wash (for example a little Burnt Sienna or Yellow Ochre thinned out), then sketch the main shapes.';
+  $('steps').innerHTML = `<div class="ground"><b>Before you start.</b> ${ground}</div>` + layers.map((L, j) => {
+    let body;
+    if (L.paper) body = '<p class="tip">Leave these areas unpainted. The paper itself is the color.</p>';
+    else { const v = recipeView(L.r, paints), [vt, vc] = verdict(L.r.d); L.mix = v.mix;
+      body = `<p class="tip">${TIPS[med](j, n)}</p>
+        <div class="mixbar">${v.items.map((t, i) => `<div style="width:${v.pct[i]}%;background:${t.p.hex}"></div>`).join('')}</div>
+        <div class="legend">${v.items.map((t, i) => `<span><i class="sw" style="background:${t.p.hex}"></i>${esc(t.p.name)} <b>${v.pct[i]}%</b></span>`).join('')}</div>
+        <div class="acts"><span class="sw" style="background:${rgbToHex(L.cl.rgb)}" title="Target"></span><span class="sw" style="background:${rgbToHex(v.mix)}" title="Your mix"></span><span class="muted" style="color:${vc}">${vt} · ΔE ${L.r.d.toFixed(1)}</span></div>`; }
+    return `<article class="step"><div class="num">${j + 1}</div><div>
+      <h3>${esc(L.title)}</h3><div class="muted">${Math.round(L.cover * 100)}% of the picture</div>${body}
+      <div class="acts"><button data-show="${j}">Show on photo</button></div></div>
+      <canvas data-c="${j}" width="${lw}" height="${lh}" aria-label="Painting after layer ${j + 1}"></canvas></article>`;
+  }).join('');
+  // cumulative previews
+  const fill = med === 'water' ? [255, 255, 255] : [236, 232, 226], rank = new Map(order.map((ci, j) => [ci, j]));
+  layers.forEach((L, j) => {
+    const cv = $('steps').querySelector(`canvas[data-c="${j}"]`), id = new ImageData(lw, lh);
+    for (let i = 0; i < labels.length; i++) { const r = rank.get(labels[i]); const col = r <= j ? (layers[r].paper ? [255, 255, 255] : layers[r].mix) : fill; id.data.set([col[0], col[1], col[2], 255], i * 4); }
+    const big = document.createElement('canvas'); big.width = lw; big.height = lh; big.getContext('2d').putImageData(id, 0, 0);
+    cv.width = lw * 2; cv.height = lh * 2; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(big, 0, 0, cv.width, cv.height);
+  });
+}
+$('steps').addEventListener('click', e => {
+  const b = e.target.closest('button[data-show]'); if (!b) return;
+  const j = +b.dataset.show, ci = plan.order[j];
+  highlight = highlight === ci ? -1 : ci; draw();
+  $('steps').querySelectorAll('button[data-show]').forEach(x => x.textContent = (highlight >= 0 && plan.order[+x.dataset.show] === highlight) ? 'Hide' : 'Show on photo');
+  if (highlight >= 0) view.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+$('medium').addEventListener('change', () => { if (plan) buildPlan(); });
+
+renderPaints();
+setImage(sampleImage());
+}
+</script>
+</body>
+</html>
